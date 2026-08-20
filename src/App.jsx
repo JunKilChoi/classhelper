@@ -33,6 +33,7 @@ function App() {
   ]);
   const [roleAssignments, setRoleAssignments] = useState([]);
   const fileInputRef = useRef(null);
+  const roleFileInputRef = useRef(null);
 
   const seats = useMemo(() => {
     const result = [];
@@ -74,6 +75,74 @@ function App() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "학생명렬");
     XLSX.writeFile(wb, "학생명렬_양식.xlsx");
+  };
+
+  const downloadRoleTemplate = () => {
+    const rows = [
+      { 역할명: "교실 쓸기", 설명: "1분단 창가쪽", 인원수: 1, 수행주기: "특정요일", 담당요일: "수,금" },
+      { 역할명: "휴대폰", 설명: "아침 조회 전 수거 확인", 인원수: 2, 수행주기: "매일", 담당요일: "" },
+    ];
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 18 }, { wch: 28 }, { wch: 10 }, { wch: 14 }, { wch: 18 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "역할");
+    XLSX.writeFile(wb, "역할_양식.xlsx");
+  };
+
+  const normalizeRoleDays = (value) => {
+    const raw = String(value ?? "").trim();
+    if (!raw) return [];
+    return DAYS.filter((day) => raw.includes(day));
+  };
+
+  const handleRoleExcelUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer);
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      const parsed = rows
+        .map((row) => {
+          const name = String(row["역할명"] ?? row["역할"] ?? "").trim();
+          const description = String(row["설명"] ?? row["역할설명"] ?? "").trim();
+          const countRaw = row["인원수"] ?? row["명수"] ?? row["인원"] ?? 1;
+          const count = Math.max(1, Number(countRaw) || 1);
+
+          const frequencyRaw = String(row["수행주기"] ?? row["주기"] ?? "").trim();
+          const days = normalizeRoleDays(row["담당요일"] ?? row["요일"] ?? "");
+          const frequency =
+            frequencyRaw.includes("매일") || (!frequencyRaw && days.length === 0)
+              ? "daily"
+              : "days";
+
+          return {
+            id: crypto.randomUUID(),
+            name,
+            description,
+            count,
+            frequency,
+            days: frequency === "daily" ? [] : days,
+          };
+        })
+        .filter((role) => role.name);
+
+      if (parsed.length === 0) {
+        alert("역할을 찾지 못했습니다. 양식의 '역할명', '설명', '인원수', '수행주기', '담당요일' 열을 확인해 주세요.");
+        return;
+      }
+
+      setRoles(parsed);
+      setRoleAssignments([]);
+    } catch (error) {
+      console.error(error);
+      alert("역할 엑셀 파일을 읽지 못했습니다.");
+    } finally {
+      event.target.value = "";
+    }
   };
 
   const handleExcelUpload = async (event) => {
@@ -537,7 +606,18 @@ function App() {
                 <h1>역할 정하기</h1>
                 <p>매일 역할은 같은 학생이 매일 담당하고, 특정 요일 역할은 요일마다 따로 배정합니다.</p>
               </div>
-              <button className="primary" onClick={randomizeRoles}>랜덤 역할 배정</button>
+              <div className="role-header-actions">
+                <button className="secondary" onClick={downloadRoleTemplate}>역할 엑셀 양식</button>
+                <button className="secondary" onClick={() => roleFileInputRef.current?.click()}>역할 엑셀 업로드</button>
+                <input
+                  ref={roleFileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  hidden
+                  onChange={handleRoleExcelUpload}
+                />
+                <button className="primary" onClick={randomizeRoles}>랜덤 역할 배정</button>
+              </div>
             </header>
 
             <section className="role-editor">
@@ -613,30 +693,33 @@ function App() {
               {groupedAssignments.length === 0 ? (
                 <div className="empty-state">역할을 설정한 뒤 <b>랜덤 역할 배정</b>을 눌러 주세요.</div>
               ) : (
-                <div className="assignment-grid">
+                <div className="assignment-table">
+                  <div className="assignment-table-head">
+                    <span>역할</span>
+                    <span>설명</span>
+                    <span>담당</span>
+                  </div>
                   {groupedAssignments.map(({ role, items }) => (
-                    <div className="assignment-group" key={role.id}>
-                      <div className="assignment-group-head">
-                        <div>
-                          <strong>{role.name}</strong>
-                          <span>{role.description}</span>
-                        </div>
+                    <div className="assignment-row" key={role.id}>
+                      <div className="assignment-role-name">{role.name}</div>
+                      <div className="assignment-role-description">{role.description || "—"}</div>
+                      <div className="assignment-inline-list">
+                        {items.map((item) => (
+                          <div className="assignment-inline-item" key={item.slotId}>
+                            <span className="day-label">{item.dayLabel}</span>
+                            <select
+                              value={item.studentId}
+                              onChange={(e) => setAssignmentStudent(item.slotId, e.target.value)}
+                            >
+                              {students.map((student) => (
+                                <option key={student.id} value={student.id}>
+                                  {student.number ? `${student.number}번 ` : ""}{student.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
                       </div>
-                      {items.map((item) => (
-                        <div className="assignment-item" key={item.slotId}>
-                          <span className="day-label">{item.dayLabel}</span>
-                          <select
-                            value={item.studentId}
-                            onChange={(e) => setAssignmentStudent(item.slotId, e.target.value)}
-                          >
-                            {students.map((student) => (
-                              <option key={student.id} value={student.id}>
-                                {student.number ? `${student.number}번 ` : ""}{student.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ))}
                     </div>
                   ))}
                 </div>

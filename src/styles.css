@@ -526,3 +526,87 @@ button {
   .main { padding: 28px 28px 42px; }
   .role-row { grid-template-columns: 1fr 1.2fr 80px 1.2fr 34px; }
 }
+
+
+.role-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.assignment-table {
+  width: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.assignment-table-head,
+.assignment-row {
+  display: grid;
+  grid-template-columns: 180px minmax(220px, 1fr) minmax(420px, 2.2fr);
+  align-items: center;
+}
+
+.assignment-table-head {
+  background: #f8fafc;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 800;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.assignment-table-head > span,
+.assignment-row > div {
+  padding: 11px 14px;
+}
+
+.assignment-row {
+  min-height: 58px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.assignment-row:last-child {
+  border-bottom: 0;
+}
+
+.assignment-role-name {
+  font-weight: 800;
+  color: #1f2937;
+}
+
+.assignment-role-description {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.assignment-inline-list {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.assignment-inline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.assignment-inline-item select {
+  min-width: 132px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 8px 9px;
+  background: white;
+}
+
+@media (max-width: 1280px) {
+  .assignment-table-head,
+  .assignment-row {
+    grid-template-columns: 150px 200px minmax(360px, 1fr);
+  }
+}
